@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Mount Stat Optimizer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%238b5cf6'%3E%3Cpath d='M13 10V3L4 14h7v7l9-11h-7z'/%3E%3C/svg%3E" />
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  html,body{background:#0d0f14;color:#fff;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  input[type=number]::-webkit-inner-spin-button,
+  input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+  input[type=number]{-moz-appearance:textfield}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script>
+/* ---------------- Data ---------------- */
+const ALL_STATS = ["SPD","ACC","TGH","ALT","BST","ENG","HND","TNG"];
+
+const STAT_COLORS = {
+  SPD:"#f59e0b", ACC:"#3b82f6", TGH:"#ef4444", ALT:"#8b5cf6",
+  BST:"#10b981", ENG:"#f97316", HND:"#06b6d4", TNG:"#ec4899",
+};
+const STAT_LABELS = {
+  SPD:"Speed", ACC:"Acceleration", TGH:"Toughness", ALT:"Altitude",
+  BST:"Boost", ENG:"Energy", HND:"Handling", TNG:"Training",
+};
+
+const BREEDING_LEVELS = [
+  { label:"Lvl 1", ingredients:[
+    { name:"Oak Wood",     stats:{ SPD:2, ACC:6, TGH:4 } },
+    { name:"Oak Paper",    stats:{ ALT:8, BST:4 } },
+    { name:"Gudgeon Meat", stats:{ ACC:4, ENG:8 } },
+    { name:"Gudgeon Oil",  stats:{ ALT:2, HND:6, TNG:4 } },
+    { name:"Wheat Grains", stats:{ SPD:8, ALT:4 } },
+    { name:"Wheat String", stats:{ ACC:2, HND:4, BST:6 } },
+    { name:"Copper Ingot", stats:{ ENG:4, TGH:8 } },
+    { name:"Copper Gem",   stats:{ SPD:4, ENG:2, TNG:6 } },
+  ]},
+  { label:"Lvl 10", ingredients:[
+    { name:"Birch Wood",     stats:{ SPD:2, ACC:8, TGH:5 } },
+    { name:"Birch Paper",    stats:{ ALT:10, BST:5 } },
+    { name:"Trout Meat",     stats:{ ACC:5, ENG:10 } },
+    { name:"Trout Oil",      stats:{ ALT:2, HND:8, TNG:5 } },
+    { name:"Barley Grains",  stats:{ SPD:10, ALT:5 } },
+    { name:"Barley String",  stats:{ ACC:2, HND:5, BST:8 } },
+    { name:"Granite Ingot",  stats:{ ENG:5, TGH:10 } },
+    { name:"Granite Gem",    stats:{ SPD:5, ENG:2, TNG:8 } },
+  ]},
+  { label:"Lvl 20", ingredients:[
+    { name:"Willow Wood",  stats:{ SPD:3, ACC:9, TGH:6 } },
+    { name:"Willow Paper", stats:{ ALT:12, BST:5 } },
+    { name:"Salmon Meat",  stats:{ ACC:5, ENG:12 } },
+    { name:"Salmon Oil",   stats:{ ALT:3, HND:9, TNG:6 } },
+    { name:"Oat Grains",   stats:{ SPD:12, ALT:5 } },
+    { name:"Oat String",   stats:{ ACC:3, HND:6, BST:9 } },
+    { name:"Gold Ingot",   stats:{ ENG:5, TGH:12 } },
+    { name:"Gold Gem",     stats:{ SPD:6, ENG:3, TNG:9 } },
+  ]},
+  { label:"Lvl 30", ingredients:[
+    { name:"Acacia Wood",     stats:{ SPD:3, ACC:11, TGH:6 } },
+    { name:"Acacia Paper",    stats:{ ALT:14, BST:6 } },
+    { name:"Carp Meat",       stats:{ ACC:6, ENG:14 } },
+    { name:"Carp Oil",        stats:{ ALT:3, HND:11, TNG:6 } },
+    { name:"Malt Grains",     stats:{ SPD:14, ALT:6 } },
+    { name:"Malt String",     stats:{ ACC:3, HND:6, BST:11 } },
+    { name:"Sandstone Ingot", stats:{ ENG:6, TGH:14 } },
+    { name:"Sandstone Gem",   stats:{ SPD:6, ENG:3, TNG:11 } },
+  ]},
+  { label:"Lvl 40", ingredients:[
+    { name:"Spruce Wood",  stats:{ SPD:3, ACC:12, TGH:7 } },
+    { name:"Spruce Paper", stats:{ ALT:16, BST:6 } },
+    { name:"Icefish Meat", stats:{ ACC:6, ENG:16 } },
+    { name:"Icefish Oil",  stats:{ ALT:3, HND:12, TNG:7 } },
+    { name:"Hops Grains",  stats:{ SPD:16, ALT:6 } },
+    { name:"Hops String",  stats:{ ACC:3, HND:7, BST:12 } },
+    { name:"Iron Ingot",   stats:{ ENG:6, TGH:16 } },
+    { name:"Iron Gem",     stats:{ SPD:7, ENG:3, TNG:12 } },
+  ]},
+  { label:"Lvl 50", ingredients:[
+    { name:"Jungle Wood",  stats:{ SPD:4, ACC:14, TGH:8 } },
+    { name:"Jungle Paper", stats:{ ALT:18, BST:7 } },
+    { name:"Piranha Meat", stats:{ ACC:7, ENG:18 } },
+    { name:"Piranha Oil",  stats:{ ALT:4, HND:14, TNG:8 } },
+    { name:"Rye Grains",   stats:{ SPD:18, ALT:7 } },
+    { name:"Rye String",   stats:{ ACC:4, HND:8, BST:14 } },
+    { name:"Silver Ingot", stats:{ ENG:7, TGH:18 } },
+    { name:"Silver Gem",   stats:{ SPD:8, ENG:4, TNG:14 } },
+  ]},
+  { label:"Lvl 60", ingredients:[
+    { name:"Dark Wood",    stats:{ SPD:4, ACC:15, TGH:9 } },
+    { name:"Dark Paper",   stats:{ ALT:20, BST:8 } },
+    { name:"Koi Meat",     stats:{ ACC:8, ENG:20 } },
+    { name:"Koi Oil",      stats:{ ALT:4, HND:15, TNG:9 } },
+    { name:"Millet Grains",stats:{ SPD:20, ALT:8 } },
+    { name:"Millet String",stats:{ ACC:4, HND:9, BST:15 } },
+    { name:"Cobalt Ingot", stats:{ ENG:8, TGH:20 } },
+    { name:"Cobalt Gem",   stats:{ SPD:9, ENG:4, TNG:15 } },
+  ]},
+  { label:"Lvl 70", ingredients:[
+    { name:"Light Wood",        stats:{ SPD:4, ACC:17, TGH:10 } },
+    { name:"Light Paper",       stats:{ ALT:22, BST:8 } },
+    { name:"Gylia Meat",        stats:{ ACC:8, ENG:22 } },
+    { name:"Gylia Oil",         stats:{ ALT:4, HND:17, TNG:10 } },
+    { name:"Decay Grains",      stats:{ SPD:22, ALT:8 } },
+    { name:"Decay String",      stats:{ ACC:4, HND:10, BST:17 } },
+    { name:"Kanderstone Ingot", stats:{ ENG:8, TGH:22 } },
+    { name:"Kanderstone Gem",   stats:{ SPD:10, ENG:4, TNG:17 } },
+  ]},
+  { label:"Lvl 80", ingredients:[
+    { name:"Pine Wood",     stats:{ SPD:4, ACC:18, TGH:10 } },
+    { name:"Pine Paper",    stats:{ ALT:24, BST:9 } },
+    { name:"Bass Meat",     stats:{ ACC:9, ENG:24 } },
+    { name:"Bass Oil",      stats:{ ALT:4, HND:18, TNG:10 } },
+    { name:"Rice Grains",   stats:{ SPD:24, ALT:9 } },
+    { name:"Rice String",   stats:{ ACC:4, HND:10, BST:18 } },
+    { name:"Diamond Ingot", stats:{ ENG:9, TGH:24 } },
+    { name:"Diamond Gem",   stats:{ SPD:10, ENG:4, TNG:18 } },
+  ]},
+  { label:"Lvl 90", ingredients:[
+    { name:"Avo Wood",       stats:{ SPD:5, ACC:20, TGH:11 } },
+    { name:"Avo Paper",      stats:{ ALT:26, BST:9 } },
+    { name:"Molten Meat",    stats:{ ACC:9, ENG:26 } },
+    { name:"Molten Oil",     stats:{ ALT:5, HND:20, TNG:11 } },
+    { name:"Sorghum Grains", stats:{ SPD:26, ALT:9 } },
+    { name:"Sorghum String", stats:{ ACC:5, HND:11, BST:20 } },
+    { name:"Molten Ingot",   stats:{ ENG:9, TGH:20 } },
+    { name:"Molten Gem",     stats:{ SPD:11, ENG:5, TNG:20 } },
+  ]},
+  { label:"Lvl 100", ingredients:[
+    { name:"Sky Wood",        stats:{ SPD:5, ACC:21, TGH:12 } },
+    { name:"Sky Paper",       stats:{ ALT:28, BST:10 } },
+    { name:"Starfish Meat",   stats:{ ACC:10, ENG:28 } },
+    { name:"Starfish Oil",    stats:{ ALT:5, HND:21, TNG:12 } },
+    { name:"Hemp Grains",     stats:{ SPD:28, ALT:10 } },
+    { name:"Hemp String",     stats:{ ACC:5, HND:12, BST:21 } },
+    { name:"Voidstone Ingot", stats:{ ENG:10, TGH:28 } },
+    { name:"Voidstone Gem",   stats:{ SPD:12, ENG:5, TNG:21 } },
+  ]},
+  { label:"Lvl 105", ingredients:[
+    { name:"Dernic Wood",   stats:{ SPD:5, ACC:22, TGH:12 } },
+    { name:"Dernic Paper",  stats:{ ALT:29, BST:10 } },
+    { name:"Dernic Meat",   stats:{ ACC:10, ENG:29 } },
+    { name:"Dernic Oil",    stats:{ ALT:5, HND:22, TNG:12 } },
+    { name:"Dernic Grains", stats:{ SPD:29, ALT:10 } },
+    { name:"Dernic String", stats:{ ACC:5, HND:12, BST:22 } },
+    { name:"Dernic Ingot",  stats:{ ENG:10, TGH:29 } },
+    { name:"Dernic Gem",    stats:{ SPD:12, ENG:5, TNG:22 } },
+  ]},
+  { label:"Lvl 110", ingredients:[
+    { name:"Maple Wood",     stats:{ SPD:5, ACC:23, TGH:13 } },
+    { name:"Maple Paper",    stats:{ ALT:30, BST:11 } },
+    { name:"Sturgeon Meat",  stats:{ ACC:11, ENG:30 } },
+    { name:"Sturgeon Oil",   stats:{ ALT:5, HND:23, TNG:13 } },
+    { name:"Jute Grains",    stats:{ SPD:30, ALT:11 } },
+    { name:"Jute String",    stats:{ ACC:5, HND:13, BST:23 } },
+    { name:"Titanium Ingot", stats:{ ENG:11, TGH:30 } },
+    { name:"Titanium Gem",   stats:{ SPD:13, ENG:5, TNG:23 } },
+  ]},
+  { label:"Lvl 115", ingredients:[
+    { name:"Redwood Wood",   stats:{ SPD:5, ACC:23, TGH:13 } },
+    { name:"Redwood Paper",  stats:{ ALT:31, BST:11 } },
+    { name:"Mahseer Meat",   stats:{ ACC:11, ENG:31 } },
+    { name:"Mahseer Oil",    stats:{ ALT:5, HND:23, TNG:13 } },
+    { name:"Heather Grains", stats:{ SPD:31, ALT:11 } },
+    { name:"Heather String", stats:{ ACC:5, HND:13, BST:23 } },
+    { name:"Cinnabar Ingot", stats:{ ENG:11, TGH:31 } },
+    { name:"Cinnabar Gem",   stats:{ SPD:13, ENG:5, TNG:23 } },
+  ]},
+];
+
+/* ---------------- Optimizer ---------------- */
+function computeTotals(quantities, ingredients){
+  const totals = {};
+  for (const stat of ALL_STATS){
+    totals[stat] = 0;
+    for (const ing of ingredients){
+      totals[stat] += (quantities[ing.name] ?? 0) * (ing.stats[stat] ?? 0);
+    }
+  }
+  return totals;
+}
+
+function optimize(ingredients, targets, maxQtyPerIngredient = 10){
+  const n = ingredients.length;
+  const maxBudget = n * maxQtyPerIngredient;
+  const qty = new Array(n).fill(0);
+  const running = {};
+  for (const stat of ALL_STATS) running[stat] = 0;
+
+  function isFeasible(){
+    return ALL_STATS.every(s => running[s] >= targets[s]);
+  }
+  function dfs(idx, remaining){
+    if (idx === n) return remaining === 0 && isFeasible();
+    const ing = ingredients[idx];
+    const maxForThis = Math.min(remaining, maxQtyPerIngredient);
+    for (let q = 0; q <= maxForThis; q++){
+      qty[idx] = q;
+      for (const stat of ALL_STATS) running[stat] += q * (ing.stats[stat] ?? 0);
+      if (dfs(idx + 1, remaining - q)) return true;
+      for (const stat of ALL_STATS) running[stat] -= q * (ing.stats[stat] ?? 0);
+    }
+    qty[idx] = 0;
+    return false;
+  }
+
+  for (let budget = 0; budget <= maxBudget; budget++){
+    qty.fill(0);
+    for (const stat of ALL_STATS) running[stat] = 0;
+    if (dfs(0, budget)){
+      const solution = {};
+      for (let i = 0; i < n; i++) if (qty[i] > 0) solution[ingredients[i].name] = qty[i];
+      const totals = computeTotals(solution, ingredients);
+      return { feasible:true, solution, totals, totalIngredients:budget };
+    }
+  }
+  return {
+    feasible:false,
+    message:`No combination found within ${maxQtyPerIngredient} of each ingredient that reaches all stat targets.`
+  };
+}
+
+/* ---------------- App state ---------------- */
+const state = {
+  levelIdx: 0,
+  targets: Object.fromEntries(ALL_STATS.map(s => [s, 20])),
+  manualQty: {},
+  result: null,
+  isOptimizing: false,
+};
+
+const h = (tag, attrs = {}, ...children) => {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)){
+    if (k === "class") el.className = v;
+    else if (k === "style" && typeof v === "object") Object.assign(el.style, v);
+    else if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2).toLowerCase(), v);
+    else if (v === true) el.setAttribute(k, "");
+    else if (v === false || v == null) {/* skip */}
+    else el.setAttribute(k, v);
+  }
+  for (const c of children.flat()){
+    if (c == null || c === false) continue;
+    el.appendChild(typeof c === "string" || typeof c === "number" ? document.createTextNode(String(c)) : c);
+  }
+  return el;
+};
+
+function setLevel(idx){
+  state.levelIdx = idx;
+  state.manualQty = {};
+  state.result = null;
+  render();
+}
+function setTarget(stat, n){
+  state.targets[stat] = Math.max(0, n | 0);
+  render();
+}
+function setQty(name, n){
+  state.manualQty[name] = Math.max(0, n | 0);
+  render();
+}
+function reset(){
+  state.manualQty = {};
+  state.result = null;
+  render();
+}
+function runOptimize(){
+  state.isOptimizing = true;
+  render();
+  setTimeout(() => {
+    const ings = BREEDING_LEVELS[state.levelIdx].ingredients;
+    const r = optimize(ings, state.targets, 10);
+    state.result = r;
+    if (r.solution) state.manualQty = { ...r.solution };
+    state.isOptimizing = false;
+    render();
+  }, 50);
+}
+
+/* ---------------- Components ---------------- */
+function StatRow(stat, value, target){
+  const color = STAT_COLORS[stat];
+  const pct = target > 0 ? Math.min((value / target) * 100, 100) : 100;
+  const over = value > target;
+  const met = value >= target;
+  return h("div", { class:"flex flex-col gap-1" },
+    h("div", { class:"flex items-center justify-between gap-2" },
+      h("span", { class:"text-xs font-bold tracking-widest uppercase shrink-0", style:{ color } }, stat),
+      h("span", { class:"text-xs font-mono font-semibold", style:{ color: met ? (over ? "#fbbf24" : "#4ade80") : "#f87171" } }, String(value)),
+    ),
+    h("div", { class:"h-2 rounded-full bg-white/10 overflow-hidden" },
+      h("div", { class:"h-full rounded-full transition-all duration-500", style:{
+        width: pct + "%",
+        background: met
+          ? (over ? "linear-gradient(90deg, #fbbf24, #f59e0b)" : `linear-gradient(90deg, ${color}99, ${color})`)
+          : "linear-gradient(90deg, #f8717155, #f87171)",
+      } }),
+    ),
+    h("div", { class:"flex items-center justify-between" },
+      h("span", { class:"text-xs text-white/30" }, STAT_LABELS[stat]),
+      h("div", { class:"flex items-center gap-1" },
+        h("span", { class:"text-xs text-white/30" }, "Target:"),
+        (() => {
+          const inp = h("input", {
+            type:"text", inputmode:"numeric", pattern:"[0-9]*", maxlength:4, value: String(target),
+            class:"w-12 bg-white/5 border border-white/10 rounded px-1.5 py-0.5 text-xs font-mono text-white text-right focus:outline-none focus:border-white/30 transition-colors",
+            onInput: (e) => {
+              const cleaned = e.target.value.replace(/[^0-9]/g, "");
+              setTarget(stat, parseInt(cleaned) || 0);
+            },
+            onFocus: (e) => {
+              const v = e.target.value;
+              try { e.target.setSelectionRange(v.length, v.length); } catch(err){}
+            },
+            onClick: (e) => {
+              const v = e.target.value;
+              try { e.target.setSelectionRange(v.length, v.length); } catch(err){}
+            },
+          });
+          return inp;
+        })(),
+      ),
+    ),
+  );
+}
+
+function IngredientCard(ing, qty){
+  return h("div", { class:"rounded-xl border border-white/10 bg-white/5 p-4 flex flex-col gap-3 hover:border-white/20 transition-colors" },
+    h("div", { class:"flex items-start justify-between gap-2" },
+      h("h3", { class:"text-sm font-semibold text-white/90 leading-tight" }, ing.name),
+      h("div", { class:"flex items-center gap-1.5 shrink-0" },
+        h("button", {
+          class:"w-6 h-6 rounded-md bg-white/10 hover:bg-white/20 text-white/80 flex items-center justify-center text-sm transition-colors",
+          onClick: () => setQty(ing.name, qty - 1),
+        }, "-"),
+        h("span", { class:"w-6 text-center text-sm font-mono font-bold text-white" }, String(qty)),
+        h("button", {
+          class:"w-6 h-6 rounded-md bg-white/10 hover:bg-white/20 text-white/80 flex items-center justify-center text-sm transition-colors",
+          onClick: () => setQty(ing.name, qty + 1),
+        }, "+"),
+      ),
+    ),
+    h("div", { class:"flex flex-wrap gap-1.5" },
+      ...Object.entries(ing.stats).map(([stat, val]) =>
+        h("span", { class:"text-xs px-2 py-0.5 rounded-full font-mono font-semibold", style:{
+          background: STAT_COLORS[stat] + "22",
+          color: STAT_COLORS[stat],
+          border: `1px solid ${STAT_COLORS[stat]}44`,
+        } }, `+${val} ${stat}`)
+      ),
+    ),
+  );
+}
+
+function App(){
+  const currentLevel = BREEDING_LEVELS[state.levelIdx];
+  const ingredients = currentLevel.ingredients;
+  const activeTotals = computeTotals(state.manualQty, ingredients);
+  const totalUsed = Object.values(state.manualQty).reduce((a,b) => a + b, 0);
+  const allMet = ALL_STATS.every(s => (activeTotals[s] ?? 0) >= state.targets[s]);
+  const result = state.result;
+
+  return h("div", { class:"min-h-screen bg-[#0d0f14] text-white" },
+    h("div", { class:"max-w-5xl mx-auto px-4 py-8" },
+      // Header
+      h("div", { class:"mb-6" },
+        h("div", { class:"flex items-center gap-3 mb-1" },
+          h("div", { class:"w-8 h-8 rounded-lg bg-violet-500/20 border border-violet-500/30 flex items-center justify-center" },
+            (() => {
+              const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
+              svg.setAttribute("class","w-4 h-4 text-violet-400");
+              svg.setAttribute("fill","none"); svg.setAttribute("viewBox","0 0 24 24"); svg.setAttribute("stroke","currentColor");
+              const p = document.createElementNS("http://www.w3.org/2000/svg","path");
+              p.setAttribute("stroke-linecap","round"); p.setAttribute("stroke-linejoin","round");
+              p.setAttribute("stroke-width","2"); p.setAttribute("d","M13 10V3L4 14h7v7l9-11h-7z");
+              svg.appendChild(p); return svg;
+            })(),
+          ),
+          h("h1", { class:"text-2xl font-bold tracking-tight text-white" }, "Mount Stat Optimizer"),
+        ),
+        h("p", { class:"text-sm text-white/40 ml-11" },
+          "Find the minimum ingredient combination to reach your stat targets on a Base Mount."),
+      ),
+
+      // Level tabs
+      h("div", { class:"mb-6 overflow-x-auto pb-1" },
+        h("div", { class:"flex gap-1.5 min-w-max" },
+          ...BREEDING_LEVELS.map((lvl, idx) =>
+            h("button", {
+              class: "px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap " +
+                (idx === state.levelIdx
+                  ? "bg-violet-600 text-white shadow-lg shadow-violet-500/20"
+                  : "bg-white/5 text-white/50 hover:bg-white/10 hover:text-white/80 border border-white/10"),
+              onClick: () => setLevel(idx),
+            }, lvl.label)
+          ),
+        ),
+      ),
+
+      h("div", { class:"grid grid-cols-1 lg:grid-cols-3 gap-6" },
+        // Ingredients panel
+        h("div", { class:"lg:col-span-2 flex flex-col gap-4" },
+          h("div", { class:"rounded-xl border border-white/10 bg-white/5 p-4" },
+            h("div", { class:"flex items-center justify-between mb-4" },
+              h("div", {},
+                h("h2", { class:"text-sm font-semibold text-white/60 uppercase tracking-widest" }, "Ingredients"),
+                h("p", { class:"text-xs text-violet-400 mt-0.5" }, currentLevel.label + " Breeding"),
+              ),
+              h("button", {
+                class:"text-xs px-3 py-1.5 rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 text-white/60 hover:text-white transition-colors",
+                onClick: reset,
+              }, "Reset"),
+            ),
+            h("div", { class:"grid grid-cols-1 sm:grid-cols-2 gap-3" },
+              ...ingredients.map(ing => IngredientCard(ing, state.manualQty[ing.name] ?? 0)),
+            ),
+          ),
+          h("button", {
+            class:"w-full py-3 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:bg-violet-900 disabled:text-white/30 text-white font-semibold text-sm transition-colors flex items-center justify-center gap-2",
+            disabled: state.isOptimizing,
+            onClick: runOptimize,
+          },
+            state.isOptimizing ? "Optimizing…" : "⚡  Auto-Optimize to Stat Targets"
+          ),
+        ),
+
+        // Stats + summary
+        h("div", { class:"flex flex-col gap-4" },
+          h("div", { class:"rounded-xl border border-white/10 bg-white/5 p-4" },
+            h("h2", { class:"text-sm font-semibold text-white/60 uppercase tracking-widest mb-4" }, "Stat Totals"),
+            h("div", { class:"flex flex-col gap-5" },
+              ...ALL_STATS.map(s => StatRow(s, activeTotals[s] ?? 0, state.targets[s])),
+            ),
+          ),
+          (() => {
+            const cls = (allMet && totalUsed > 0)
+              ? "rounded-xl border p-4 border-green-500/30 bg-green-500/5"
+              : (result && result.feasible === false)
+                ? "rounded-xl border p-4 border-red-500/30 bg-red-500/5"
+                : "rounded-xl border p-4 border-white/10 bg-white/5";
+            const body = [];
+            body.push(h("h2", { class:"text-sm font-semibold text-white/60 uppercase tracking-widest mb-3" }, "Summary"));
+            if (totalUsed === 0 && !result){
+              body.push(h("p", { class:"text-sm text-white/30" }, "Click Optimize or adjust quantities manually."));
+            } else if (result && result.feasible === false){
+              body.push(h("p", { class:"text-sm text-red-400" }, result.message));
+            } else {
+              const inner = h("div", { class:"flex flex-col gap-2" },
+                h("div", { class:"flex justify-between text-sm" },
+                  h("span", { class:"text-white/50" }, "Total ingredients"),
+                  h("span", { class:"font-mono font-bold text-white" }, String(totalUsed)),
+                ),
+                h("div", { class:"flex justify-between text-sm" },
+                  h("span", { class:"text-white/50" }, "All stats met"),
+                  h("span", { class: "font-semibold " + (allMet ? "text-green-400" : "text-red-400") }, allMet ? "Yes" : "No"),
+                ),
+              );
+              const used = Object.entries(state.manualQty).filter(([,v]) => v > 0);
+              if (used.length){
+                inner.appendChild(h("div", { class:"mt-2 pt-2 border-t border-white/10" },
+                  h("p", { class:"text-xs text-white/40 mb-2 uppercase tracking-widest" }, "Ingredients used"),
+                  ...used.map(([name, qty]) =>
+                    h("div", { class:"flex justify-between text-sm py-0.5" },
+                      h("span", { class:"text-white/70 truncate pr-2" }, name),
+                      h("span", { class:"font-mono font-bold text-white shrink-0" }, "×" + qty),
+                    )
+                  ),
+                ));
+              }
+              if (!allMet && totalUsed > 0){
+                const missing = ALL_STATS.filter(s => (activeTotals[s] ?? 0) < state.targets[s]);
+                inner.appendChild(h("div", { class:"mt-2 pt-2 border-t border-white/10" },
+                  h("p", { class:"text-xs text-red-400/70 mb-1 uppercase tracking-widest" }, "Missing"),
+                  ...missing.map(s =>
+                    h("div", { class:"flex justify-between text-xs py-0.5" },
+                      h("span", { style:{ color: STAT_COLORS[s] } }, STAT_LABELS[s]),
+                      h("span", { class:"font-mono text-red-400" }, "-" + (state.targets[s] - (activeTotals[s] ?? 0))),
+                    )
+                  ),
+                ));
+              }
+              body.push(inner);
+            }
+            return h("div", { class: cls }, ...body);
+          })(),
+        ),
+      ),
+
+      h("p", { class:"mt-8 text-center text-xs text-white/20" }, "Static build · works on GitHub Pages"),
+    ),
+  );
+}
+
+function render(){
+  const root = document.getElementById("root");
+  // Preserve focus on the currently focused input (for stat target boxes)
+  const active = document.activeElement;
+  let focusKey = null;
+  let caret = null;
+  if (active && active.tagName === "INPUT" && (active.type === "number" || active.type === "text")){
+    // identify by parent stat code text in the row
+    const row = active.closest(".flex.flex-col.gap-1");
+    if (row){
+      const code = row.querySelector("span.uppercase");
+      if (code) focusKey = code.textContent;
+      caret = active.selectionStart;
+    }
+  }
+  root.innerHTML = "";
+  root.appendChild(App());
+  if (focusKey){
+    const rows = root.querySelectorAll(".flex.flex-col.gap-1");
+    for (const r of rows){
+      const code = r.querySelector("span.uppercase");
+      if (code && code.textContent === focusKey){
+        const inp = r.querySelector("input");
+        if (inp){
+          inp.focus();
+          try { inp.setSelectionRange(caret ?? inp.value.length, caret ?? inp.value.length); } catch(e){}
+        }
+        break;
+      }
+    }
+  }
+}
+
+render();
+</script>
+</body>
+</html>
